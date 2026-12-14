@@ -4793,8 +4793,8 @@ function Cart({ store }: { store: ReturnType<typeof useStore> }) {
 function Login({ store }: { store: ReturnType<typeof useStore> }) {
   const nav = useNavigate();
   const location = useLocation();
-  const [email, setEmail] = useState("customer@grocery.com");
-  const [password, setPassword] = useState("Customer@123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"login" | "register">("login");
   const isEmployeePortal = location.pathname.startsWith("/employee/");
   const [loginRole, setLoginRole] = useState<"customer" | "admin" | "delivery" | "customer_care" | "finance_manager" | "finance_executive">(isEmployeePortal ? "admin" : "customer");
@@ -4836,13 +4836,10 @@ function Login({ store }: { store: ReturnType<typeof useStore> }) {
         nav("/stores");
         return;
       }
-      // Keep the two login portals isolated at the UI boundary. The backend
-      // remains authoritative and validates the requested role against the account.
-      const requestedRole = isEmployeePortal ? loginRole : "customer";
-      if (isEmployeePortal && requestedRole === "customer") {
-        return setError("Customer accounts must use the Customer Portal.");
-      }
-      const r = await axios.post(API + "/auth/login", { email, password, role: requestedRole });
+      // Use dedicated backend portal endpoints. The backend identifies the
+      // employee's actual role from the account and rejects cross-portal access.
+      const loginEndpoint = isEmployeePortal ? "/auth/staff/login" : "/auth/customer/login";
+      const r = await axios.post(API + loginEndpoint, { email, password });
       store.setUser(r.data.data.user);
       persistAuthSession(r.data.data.user, r.data.data.token);
       if (r.data.data.loginHistoryId) {
@@ -4897,9 +4894,9 @@ function Login({ store }: { store: ReturnType<typeof useStore> }) {
           <div className="fb-login-card rounded-[2rem] bg-white/95 backdrop-blur border border-white/20 shadow-2xl p-6 md:p-8">
             <div className="flex items-start justify-between gap-4"><div><div className="flex items-center gap-2 font-black text-xl"><span className="w-9 h-9 rounded-xl bg-emerald-600 text-white grid place-items-center"><Boxes size={19}/></span>DUKAANGRID</div><p className="text-xs text-emerald-700 font-bold mt-2">{employeeLogin ? "DUKAANGRID OPERATIONS" : L("LOCAL MARKETPLACE")}</p></div><div className="text-right text-slate-500"><div className="text-[11px] font-semibold">{clockNow.toLocaleDateString("en-IN",{weekday:"short",day:"2-digit",month:"short",year:"numeric"})}</div><div className="font-black text-slate-800">{clockNow.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true})}</div></div></div>
             <h1 className="text-2xl font-bold mt-7">{mode === "login" ? (employeeLogin ? L("Secure Staff Access") : L("Welcome back")) : L("Create your account")}</h1>
-            {mode === "login" && isEmployeePortal && <div className="mt-5"><p className="text-sm font-semibold text-slate-700 mb-2">Employee role</p><select value={loginRole} onChange={e=>setLoginRole(e.target.value as any)} className="w-full border rounded-xl px-3 py-3 bg-white font-semibold"><option value="admin">Main Admin / Store Admin / Sub Admin</option><option value="delivery">Delivery Partner</option><option value="customer_care">Customer Care</option><option value="finance_manager">Finance Manager</option><option value="finance_executive">Finance Executive</option></select></div>}
+            {mode === "login" && isEmployeePortal && <div className="mt-5 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Enter your registered work email, Employee ID or username. Your role and dashboard will be detected automatically.</div>}
             {mode === "login" && (loginRole === "customer" || loginRole === "delivery") && <div className="mt-4"><p className="text-xs font-bold text-slate-500 mb-2">Language / भाषा</p><div className="grid grid-cols-3 gap-2">{([['en','English'],['hi','हिन्दी'],['hinglish','Hinglish']] as [FBLanguage,string][]).map(([v,l])=><button key={v} type="button" onClick={()=>chooseLoginLanguage(v)} className={`border rounded-xl py-2.5 text-sm font-bold ${loginLanguage===v?'bg-emerald-600 text-white border-emerald-600':''}`}>{l}</button>)}</div></div>}
-            <form onSubmit={submit} className="space-y-4 mt-6">{mode === "register" && <><input required value={name} onChange={e=>setName(e.target.value)} placeholder={L("Full name")} className="w-full border rounded-xl p-3 outline-none"/><input required value={phone} onChange={e=>setPhone(e.target.value)} placeholder="10-digit mobile number" className="w-full border rounded-xl p-3 outline-none"/></>}<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder={L("Email")} className="w-full border rounded-xl p-3 outline-none"/><input required type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder={L("Password")} className="w-full border rounded-xl p-3 outline-none"/>{mode === "register" && <input required type="password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder={L("Confirm password")} className="w-full border rounded-xl p-3 outline-none"/>}{message&&<p className="text-emerald-700 text-sm font-semibold">{message}</p>}{error&&<p className="text-red-600 text-sm">{error}</p>}<button className="fb-tactile w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl py-3.5 font-bold transition">{mode === "login" ? L("Sign in") : L("Create account")}</button></form>
+            <form onSubmit={submit} className="space-y-4 mt-6">{mode === "register" && <><input required value={name} onChange={e=>setName(e.target.value)} placeholder={L("Full name")} className="w-full border rounded-xl p-3 outline-none"/><input required value={phone} onChange={e=>setPhone(e.target.value)} placeholder="10-digit mobile number" className="w-full border rounded-xl p-3 outline-none"/></>}<input required type={isEmployeePortal && mode === "login" ? "text" : "email"} autoComplete="off" value={email} onChange={e=>setEmail(e.target.value)} placeholder={isEmployeePortal && mode === "login" ? "Work email / Employee ID / Username" : L("Email")} className="w-full border rounded-xl p-3 outline-none"/><input required type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder={L("Password")} className="w-full border rounded-xl p-3 outline-none"/>{mode === "register" && <input required type="password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder={L("Confirm password")} className="w-full border rounded-xl p-3 outline-none"/>}{message&&<p className="text-emerald-700 text-sm font-semibold">{message}</p>}{error&&<p className="text-red-600 text-sm">{error}</p>}<button className="fb-tactile w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl py-3.5 font-bold transition">{mode === "login" ? L("Sign in") : L("Create account")}</button></form>
             {!isEmployeePortal && <div className="text-center text-sm mt-5 text-slate-500">{mode==='login'?'New here? ':'Already have an account? '}<button type="button" onClick={()=>switchMode(mode==='login'?'register':'login')} className="text-emerald-700 font-bold">{mode==='login'?'Create account':'Sign in'}</button></div>}
             <div className="text-center text-xs mt-4 pt-4 border-t text-slate-500">
               {isEmployeePortal ? <>Not staff? <Link to="/login" className="font-bold text-emerald-700">Go to Customer Login</Link></> : <>Staff member? <Link to="/employee/login" className="font-bold text-emerald-700">Go to Employee Login</Link></>}
