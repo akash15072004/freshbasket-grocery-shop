@@ -1013,9 +1013,19 @@ const allowedOrigins = [
   "https://localhost",
 ];
 
+// Vercel creates unique preview/deployment URLs. Allow only this project's
+// deployment URLs under the known account suffix, not every vercel.app site.
+const isAllowedVercelPreviewOrigin = (origin: string) =>
+  /^https:\/\/freshbasket-grocery-shop-[a-z0-9-]+-akash-chaudhary\.vercel\.app$/i.test(origin);
+
 app.use(
   cors({
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin) || isAllowedVercelPreviewOrigin(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Origin ${origin} is not allowed by CORS`));
+    },
     credentials: true,
   })
 );
