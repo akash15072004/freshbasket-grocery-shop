@@ -1003,16 +1003,12 @@ const belongsToTenant = async (req: AuthRequest, doc: any, field = "storeAdmin")
 
 
 const allowedOrigins = [
-<<<<<<< HEAD
+  // Keep both existing production frontend origins during the FreshBasket -> DUKAANGRID transition.
   "https://freshbasket-grocery-shop.vercel.app",
-  "https://shop.dukaangrid.in",
-  "http://localhost:5173",
-=======
   "https://DUKAANGRID-grocery-shop.vercel.app",
   "https://shop.dukaangrid.in",
   "http://localhost:5173",
   "http://localhost:5174",
->>>>>>> 166697e (Updated project)
   "http://localhost",
   "https://localhost",
 ];
