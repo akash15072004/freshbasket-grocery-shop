@@ -32,7 +32,7 @@ const schema = new Schema({
   storeDiscountContribution: { type: Number, default: 0, min: 0 },
   platformDiscountContribution: { type: Number, default: 0, min: 0 },
   gatewayFeeBearer: { type: String, enum: ["PLATFORM", "STORE", "SHARED", "UNSPECIFIED"], default: "UNSPECIFIED" },
-  sourceType: { type: String, default: "FRESHBASKET_DIRECT" },
+  sourceType: { type: String, default: "DUKAANGRID_DIRECT" },
   frozenAt: { type: Date, default: Date.now, index: true },
 }, { timestamps: true });
 

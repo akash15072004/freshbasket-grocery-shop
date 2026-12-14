@@ -190,8 +190,8 @@ const replacementRequestSchema = new Schema(
 
     sourceType: {
       type: String,
-      enum: ["STORE", "FRESHBASKET_DIRECT"],
-      default: "FRESHBASKET_DIRECT",
+      enum: ["STORE", "DUKAANGRID_DIRECT"],
+      default: "DUKAANGRID_DIRECT",
       index: true,
     },
 

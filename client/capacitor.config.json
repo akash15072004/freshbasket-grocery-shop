@@ -1,6 +1,6 @@
 {
-  "appId": "com.freshbasket.grocery",
-  "appName": "FreshBasket",
+  "appId": "com.DUKAANGRID.grocery",
+  "appName": "DUKAANGRID",
   "webDir": "dist",
   "bundledWebRuntime": false
 }

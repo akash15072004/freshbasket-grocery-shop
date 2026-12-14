@@ -11216,18 +11216,37 @@ function DeliveryDashboard({ store }: { store: ReturnType<typeof useStore> }) {
 
   const offlineQueueCount=deliveryPendingSync;
 
-  // Active delivery count represents orders that this authenticated partner has
-  // accepted and that are not terminal. Navigation is intentionally narrower
-  // and only uses pickup-ready/in-transit orders with real route stages.
-  const active = orders.filter(
-    (o) =>
-      !["Delivered", "Cancelled"].includes(String(o.status || "")) &&
-      ["ACCEPTED", "UNASSIGNED"].includes(String(o.deliveryAssignmentStatus || ""))
+  // The assignment record is authoritative for acceptance. In older records,
+  // the Order document can retain a stale/missing deliveryAssignmentStatus even
+  // after the corresponding DeliveryAssignment has been accepted. Reconcile both
+  // sources, while keeping pending/rejected/expired assignments out of Active.
+  const normalizedDeliveryStatus = (value: unknown) =>
+    String(value || "").trim().toUpperCase().replace(/[\s-]+/g, "_");
+  const acceptedAssignmentOrderIds = new Set(
+    assignments
+      .filter((a: any) => normalizedDeliveryStatus(a.status) === "ACCEPTED")
+      .map((a: any) => String(a.order?._id || a.order || ""))
+      .filter(Boolean)
   );
-  const routableActive = active.filter(
-    (o) => o.status === "Packed" || o.status === "Out for Delivery"
+  const active = orders.filter((o: any) => {
+    const orderStatus = normalizedDeliveryStatus(o.status);
+    const assignmentStatus = normalizedDeliveryStatus(o.deliveryAssignmentStatus);
+    if (["DELIVERED", "CANCELLED"].includes(orderStatus)) return false;
+    const acceptedByAssignment = acceptedAssignmentOrderIds.has(String(o._id || ""));
+    // If the assignment document says ACCEPTED, it wins over a stale
+    // PENDING_ACCEPTANCE value left on the Order document.
+    if (["REJECTED", "EXPIRED", "CANCELLED"].includes(assignmentStatus)) return false;
+    if (assignmentStatus === "PENDING_ACCEPTANCE" && !acceptedByAssignment) return false;
+    const acceptedOnOrder = assignmentStatus === "ACCEPTED";
+    const legacyAssignedOrder =
+      (!assignmentStatus || assignmentStatus === "UNASSIGNED") &&
+      ["PACKED", "OUT_FOR_DELIVERY"].includes(orderStatus);
+    return acceptedByAssignment || acceptedOnOrder || legacyAssignedOrder;
+  });
+  const routableActive = active.filter((o: any) =>
+    ["PACKED", "OUT_FOR_DELIVERY"].includes(normalizedDeliveryStatus(o.status))
   );
-  const deliveredOrders = orders.filter((o) => o.status === "Delivered");
+  const deliveredOrders = orders.filter((o: any) => normalizedDeliveryStatus(o.status) === "DELIVERED");
   const delivered = deliveredOrders.length;
   const searchTerm = search.trim().toLowerCase();
 
@@ -11772,7 +11791,7 @@ function DeliveryDashboard({ store }: { store: ReturnType<typeof useStore> }) {
                               </button>
                             )}
 
-                            {o.status === "Packed" && (o.deliveryAssignmentStatus === "ACCEPTED" || !o.deliveryAssignmentStatus) && (
+                            {normalizedDeliveryStatus(o.status) === "PACKED" && (normalizedDeliveryStatus(o.deliveryAssignmentStatus) === "ACCEPTED" || !o.deliveryAssignmentStatus || normalizedDeliveryStatus(o.deliveryAssignmentStatus) === "UNASSIGNED") && (
                               <button
                                 onClick={() =>
                                   handleOutForDelivery(o._id)
@@ -11783,7 +11802,7 @@ function DeliveryDashboard({ store }: { store: ReturnType<typeof useStore> }) {
                               </button>
                             )}
 
-                            {o.status === "Out for Delivery" && (
+                            {normalizedDeliveryStatus(o.status) === "OUT_FOR_DELIVERY" && (
                               <>
                                 <div className="flex flex-wrap items-center gap-2">
                                   <button type="button" onClick={() => { setNotAvailableOrder(o); setNotAvailableReason(""); setNotAvailableNote(""); setNotAvailableEvidence(""); }} className="px-3 py-2 rounded-lg border border-red-200 text-red-700 bg-red-50 font-bold text-xs">Customer Not Available</button>
