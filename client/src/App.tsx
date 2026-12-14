@@ -4796,7 +4796,8 @@ function Login({ store }: { store: ReturnType<typeof useStore> }) {
   const [email, setEmail] = useState("customer@grocery.com");
   const [password, setPassword] = useState("Customer@123");
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [loginRole, setLoginRole] = useState<"customer" | "admin" | "delivery" | "customer_care" | "finance_manager" | "finance_executive">("customer");
+  const isEmployeePortal = location.pathname.startsWith("/employee/");
+  const [loginRole, setLoginRole] = useState<"customer" | "admin" | "delivery" | "customer_care" | "finance_manager" | "finance_executive">(isEmployeePortal ? "admin" : "customer");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -4835,7 +4836,13 @@ function Login({ store }: { store: ReturnType<typeof useStore> }) {
         nav("/stores");
         return;
       }
-      const r = await axios.post(API + "/auth/login", { email, password, role: loginRole });
+      // Keep the two login portals isolated at the UI boundary. The backend
+      // remains authoritative and validates the requested role against the account.
+      const requestedRole = isEmployeePortal ? loginRole : "customer";
+      if (isEmployeePortal && requestedRole === "customer") {
+        return setError("Customer accounts must use the Customer Portal.");
+      }
+      const r = await axios.post(API + "/auth/login", { email, password, role: requestedRole });
       store.setUser(r.data.data.user);
       persistAuthSession(r.data.data.user, r.data.data.token);
       if (r.data.data.loginHistoryId) {
@@ -4873,7 +4880,7 @@ function Login({ store }: { store: ReturnType<typeof useStore> }) {
     if (next === "register") { setEmail(""); setPassword(""); setName(""); setPhone(""); setConfirmPassword(""); }
   };
 
-  const employeeLogin = loginRole !== "customer" && loginRole !== "delivery";
+  const employeeLogin = isEmployeePortal;
   const L = (text:string) => (loginRole === "customer" || loginRole === "delivery") ? translateFBText(text, loginLanguage) : text;
   return (
     <div id="fb-login-page" className="min-h-screen bg-slate-950 relative overflow-hidden">
@@ -4890,10 +4897,13 @@ function Login({ store }: { store: ReturnType<typeof useStore> }) {
           <div className="fb-login-card rounded-[2rem] bg-white/95 backdrop-blur border border-white/20 shadow-2xl p-6 md:p-8">
             <div className="flex items-start justify-between gap-4"><div><div className="flex items-center gap-2 font-black text-xl"><span className="w-9 h-9 rounded-xl bg-emerald-600 text-white grid place-items-center"><Boxes size={19}/></span>DUKAANGRID</div><p className="text-xs text-emerald-700 font-bold mt-2">{employeeLogin ? "DUKAANGRID OPERATIONS" : L("LOCAL MARKETPLACE")}</p></div><div className="text-right text-slate-500"><div className="text-[11px] font-semibold">{clockNow.toLocaleDateString("en-IN",{weekday:"short",day:"2-digit",month:"short",year:"numeric"})}</div><div className="font-black text-slate-800">{clockNow.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true})}</div></div></div>
             <h1 className="text-2xl font-bold mt-7">{mode === "login" ? (employeeLogin ? L("Secure Staff Access") : L("Welcome back")) : L("Create your account")}</h1>
-            {mode === "login" && <div className="mt-5"><p className="text-sm font-semibold text-slate-700 mb-2">{L("Login as")}</p><select value={loginRole} onChange={e=>setLoginRole(e.target.value as any)} className="w-full border rounded-xl px-3 py-3 bg-white font-semibold"><option value="customer">Customer</option><option value="admin">Main Admin / Store Admin / Sub Admin</option><option value="delivery">Delivery Partner</option><option value="customer_care">Customer Care</option><option value="finance_manager">Finance Manager</option><option value="finance_executive">Finance Executive</option></select></div>}
+            {mode === "login" && isEmployeePortal && <div className="mt-5"><p className="text-sm font-semibold text-slate-700 mb-2">Employee role</p><select value={loginRole} onChange={e=>setLoginRole(e.target.value as any)} className="w-full border rounded-xl px-3 py-3 bg-white font-semibold"><option value="admin">Main Admin / Store Admin / Sub Admin</option><option value="delivery">Delivery Partner</option><option value="customer_care">Customer Care</option><option value="finance_manager">Finance Manager</option><option value="finance_executive">Finance Executive</option></select></div>}
             {mode === "login" && (loginRole === "customer" || loginRole === "delivery") && <div className="mt-4"><p className="text-xs font-bold text-slate-500 mb-2">Language / भाषा</p><div className="grid grid-cols-3 gap-2">{([['en','English'],['hi','हिन्दी'],['hinglish','Hinglish']] as [FBLanguage,string][]).map(([v,l])=><button key={v} type="button" onClick={()=>chooseLoginLanguage(v)} className={`border rounded-xl py-2.5 text-sm font-bold ${loginLanguage===v?'bg-emerald-600 text-white border-emerald-600':''}`}>{l}</button>)}</div></div>}
             <form onSubmit={submit} className="space-y-4 mt-6">{mode === "register" && <><input required value={name} onChange={e=>setName(e.target.value)} placeholder={L("Full name")} className="w-full border rounded-xl p-3 outline-none"/><input required value={phone} onChange={e=>setPhone(e.target.value)} placeholder="10-digit mobile number" className="w-full border rounded-xl p-3 outline-none"/></>}<input required type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder={L("Email")} className="w-full border rounded-xl p-3 outline-none"/><input required type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder={L("Password")} className="w-full border rounded-xl p-3 outline-none"/>{mode === "register" && <input required type="password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder={L("Confirm password")} className="w-full border rounded-xl p-3 outline-none"/>}{message&&<p className="text-emerald-700 text-sm font-semibold">{message}</p>}{error&&<p className="text-red-600 text-sm">{error}</p>}<button className="fb-tactile w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl py-3.5 font-bold transition">{mode === "login" ? L("Sign in") : L("Create account")}</button></form>
-            <div className="text-center text-sm mt-5 text-slate-500">{mode==='login'?'New here? ':'Already have an account? '}<button type="button" onClick={()=>switchMode(mode==='login'?'register':'login')} className="text-emerald-700 font-bold">{mode==='login'?'Create account':'Sign in'}</button></div>
+            {!isEmployeePortal && <div className="text-center text-sm mt-5 text-slate-500">{mode==='login'?'New here? ':'Already have an account? '}<button type="button" onClick={()=>switchMode(mode==='login'?'register':'login')} className="text-emerald-700 font-bold">{mode==='login'?'Create account':'Sign in'}</button></div>}
+            <div className="text-center text-xs mt-4 pt-4 border-t text-slate-500">
+              {isEmployeePortal ? <>Not staff? <Link to="/login" className="font-bold text-emerald-700">Go to Customer Login</Link></> : <>Staff member? <Link to="/employee/login" className="font-bold text-emerald-700">Go to Employee Login</Link></>}
+            </div>
             {notices.length>0 && <div className="mt-6 border-t pt-5"><p className="text-xs font-bold uppercase tracking-wide text-emerald-700">{L("DUKAANGRID Updates")}</p>{(() => { const n=notices[noticeIndex%notices.length]; return <div className="rounded-2xl bg-emerald-50 border border-emerald-100 p-3 mt-2">{n.image||n.imageUrl?<img src={n.image||n.imageUrl} alt={n.title} className="w-full h-24 object-cover rounded-xl mb-2"/>:null}<b className="text-sm">{n.title}</b><p className="text-xs text-slate-600 mt-1">{n.shortDescription||n.description}</p>{n.ctaLink&&<a href={n.ctaLink} className="inline-block mt-2 text-xs font-bold text-emerald-700">{n.ctaText||"Learn more"} →</a>}</div> })()} {notices.length>1&&<div className="flex justify-center gap-1.5 mt-3">{notices.map((_,i)=><button type="button" key={i} aria-label={`Show notice ${i+1}`} onClick={()=>setNoticeIndex(i)} className={`w-2 h-2 rounded-full ${i===noticeIndex?"bg-emerald-600":"bg-slate-300"}`}/>)}</div>}</div>}
             {(publicContact.phone||publicContact.email||publicContact.storeOnboardingContact||publicContact.deliveryHiringContact) && <div className="mt-5 pt-4 border-t text-xs text-slate-500"><b className="text-slate-700">{L("Need help?")}</b>{publicContact.phone&&<span className="ml-2">{publicContact.phone}</span>}{publicContact.email&&<span className="ml-2">{publicContact.email}</span>}</div>}
             {mode === "login" && loginRole === "customer" && !store.user && <div className="mt-5 pt-5 border-t"><p className="text-sm font-black text-slate-800">Want to grow with DUKAANGRID?</p><div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3"><Link to="/apply/store" className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 text-white px-3 py-3 text-sm font-bold"><Store size={16}/>Take Your Local Store Online</Link><Link to="/apply/delivery" className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 text-white px-3 py-3 text-sm font-bold"><Truck size={16}/>Become a Delivery Partner</Link></div></div>}
@@ -16118,6 +16128,10 @@ export default function App() {
       <Route path="/verify/employee/:token" element={<EmployeeVerificationPage />} />
       <Route
         path="/login"
+        element={<Login store={store} />}
+      />
+      <Route
+        path="/employee/login"
         element={<Login store={store} />}
       />
       <Route path="/apply/store" element={<PublicApplicationPage type="STORE" />} />
